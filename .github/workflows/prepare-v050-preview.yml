@@ -45,34 +45,35 @@ jobs:
               "service fields"
           )
 
-          # Tambahkan callback perubahan ukuran layar.
-          match = re.search(r'(?m)^(\s*)\}, Handler\(mainLooper\)\)', s)
+          # Tambahkan callback resize dengan pencarian pola.
+          pattern = r'(?m)^([ \t]*)\}, Handler\(mainLooper\)\)'
+          match = re.search(pattern, s)
           if not match:
               raise SystemExit("Patch gagal: penutup projection callback tidak ditemukan")
 
-          closing_indent = match.group(1)
-          callback_indent = closing_indent + "    "
-
+          indent = match.group(1)
           callback = (
-              callback_indent + "override fun onCapturedContentResize(width: Int, height: Int) {\n"
-              + callback_indent + "    resizeCapture(width, height)\n"
-              + callback_indent + "}\n"
+              indent + "    override fun onCapturedContentResize(width: Int, height: Int) {\n"
+              + indent + "        resizeCapture(width, height)\n"
+              + indent + "    }\n"
           )
-
           s = s[:match.start()] + callback + s[match.start():]
 
-          replace_once(
-              """            val height = metrics.heightPixels.coerceAtLeast(1)
+          # Tambahkan dimensi awal tanpa bergantung pada baris kosong.
+          pattern = r'(?m)^([ \t]*)val height = metrics\.heightPixels\.coerceAtLeast\(1\)[ \t]*$'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Patch gagal: baris tinggi layar tidak ditemukan")
 
-              createPreviewOverlay()""",
-              """            val height = metrics.heightPixels.coerceAtLeast(1)
-              captureWidth = width
-              captureHeight = height
-              captureDensityDpi = metrics.densityDpi
-
-              createPreviewOverlay()""",
-              "initial dimensions"
+          indent = match.group(1)
+          addition = (
+              "\n"
+              + indent + "captureWidth = width\n"
+              + indent + "captureHeight = height\n"
+              + indent + "captureDensityDpi = metrics.densityDpi"
           )
+          end = match.end()
+          s = s[:end] + addition + s[end:]
 
           replace_once(
               """        header.setOnTouchListener(object : View.OnTouchListener {""",
@@ -139,7 +140,7 @@ jobs:
                   lastFrameAt = 0L
                   updatePreviewLayout(width, height)
               } catch (_: Exception) {
-                  // Keep the current preview if resize cannot be applied.
+                  // Keep current preview if resize fails.
               }
           }
 
@@ -173,10 +174,8 @@ jobs:
 
           p = Path("BenzFischMobile/app/build.gradle.kts")
           s = p.read_text()
-
           s = s.replace("versionCode = 4", "versionCode = 5")
           s = s.replace('versionName = "0.4.0-dev"', 'versionName = "0.5.0-dev"')
-
           s = s.replace(
               "android {",
               """android {
@@ -190,9 +189,7 @@ jobs:
           """,
               1
           )
-
           p.write_text(s)
-          print("Version updated to 0.5.0-dev")
           PY
 
       - name: Setup Java
