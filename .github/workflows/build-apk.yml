@@ -20,6 +20,11 @@ jobs:
       - name: Extract project
         run: unzip -q BenzFischMobile-v0.3.0-dev.zip -d .
 
+      - name: Apply v0.4.0-dev patch
+        run: |
+          unzip -q BenzFischMobile-v0.4.0-dev-patch.zip -d /tmp/benz-v040-patch
+          cp -R /tmp/benz-v040-patch/benz-v040-patch/app/. BenzFischMobile/app/
+
       - name: Fix Java and Kotlin versions
         run: |
           python3 - <<'PY'
