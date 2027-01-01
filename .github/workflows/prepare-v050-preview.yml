@@ -83,70 +83,70 @@ jobs:
               "overlay params"
           )
 
-          replace_once(
-              """        windowManager?.addView(root, params)
-          }
+          pattern = r'(?m)^        windowManager\?\.addView\(root, params\)\r?\n    \}\r?\n\r?\n    private fun consumeFrame\(reader: ImageReader\) \{'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Patch gagal: batas createPreviewOverlay dan consumeFrame tidak ditemukan")
 
-          private fun consumeFrame(reader: ImageReader) {""",
-              """        windowManager?.addView(root, params)
-              updatePreviewLayout(captureWidth, captureHeight)
+          replacement = """        windowManager?.addView(root, params)
+          updatePreviewLayout(captureWidth, captureHeight)
           }
 
           private fun updatePreviewLayout(width: Int, height: Int) {
-              if (width <= 0 || height <= 0) return
-              val density = resources.displayMetrics.density
-              val landscape = width >= height
-              val maxWidthDp = if (landscape) 340f else 240f
-              val maxHeightDp = if (landscape) 210f else 360f
-              val ratio = width.toFloat() / height.toFloat()
-              val viewWidthDp = minOf(maxWidthDp, maxHeightDp * ratio)
-              val viewHeightDp = viewWidthDp / ratio
-              val viewWidth = (viewWidthDp * density).toInt().coerceAtLeast(1)
-              val viewHeight = (viewHeightDp * density).toInt().coerceAtLeast(1)
+          if (width <= 0 || height <= 0) return
+          val density = resources.displayMetrics.density
+          val landscape = width >= height
+          val maxWidthDp = if (landscape) 340f else 240f
+          val maxHeightDp = if (landscape) 210f else 360f
+          val ratio = width.toFloat() / height.toFloat()
+          val viewWidthDp = minOf(maxWidthDp, maxHeightDp * ratio)
+          val viewHeightDp = viewWidthDp / ratio
+          val viewWidth = (viewWidthDp * density).toInt().coerceAtLeast(1)
+          val viewHeight = (viewHeightDp * density).toInt().coerceAtLeast(1)
 
-              runOnMain {
-                  previewView?.layoutParams =
-                      LinearLayout.LayoutParams(viewWidth, viewHeight)
-                  previewParams?.width = viewWidth
-                  overlayView?.let { view ->
-                      try {
-                          previewParams?.let { windowManager?.updateViewLayout(view, it) }
-                      } catch (_: Exception) { }
-                  }
+          runOnMain {
+              previewView?.layoutParams =
+                  LinearLayout.LayoutParams(viewWidth, viewHeight)
+              previewParams?.width = viewWidth
+              overlayView?.let { view ->
+                  try {
+                      previewParams?.let { windowManager?.updateViewLayout(view, it) }
+                  } catch (_: Exception) { }
               }
+          }
           }
 
           private fun resizeCapture(width: Int, height: Int) {
-              if (width <= 0 || height <= 0) return
-              if (width == captureWidth && height == captureHeight) return
+          if (width <= 0 || height <= 0) return
+          if (width == captureWidth && height == captureHeight) return
 
-              try {
-                  val newReader = ImageReader.newInstance(
-                      width, height, PixelFormat.RGBA_8888, 2
-                  )
-                  newReader.setOnImageAvailableListener(
-                      { reader -> consumeFrame(reader) }, captureHandler
-                  )
+          try {
+              val newReader = ImageReader.newInstance(
+                  width, height, PixelFormat.RGBA_8888, 2
+              )
+              newReader.setOnImageAvailableListener(
+                  { reader -> consumeFrame(reader) }, captureHandler
+              )
 
-                  val oldReader = imageReader
-                  imageReader = newReader
-                  captureWidth = width
-                  captureHeight = height
-                  virtualDisplay?.resize(width, height, captureDensityDpi)
-                  virtualDisplay?.setSurface(newReader.surface)
+              val oldReader = imageReader
+              imageReader = newReader
+              captureWidth = width
+              captureHeight = height
+              virtualDisplay?.resize(width, height, captureDensityDpi)
+              virtualDisplay?.setSurface(newReader.surface)
 
-                  oldReader?.setOnImageAvailableListener(null, null)
-                  oldReader?.close()
-                  lastFrameAt = 0L
-                  updatePreviewLayout(width, height)
-              } catch (_: Exception) {
-                  // Keep current preview if resize fails.
-              }
+              oldReader?.setOnImageAvailableListener(null, null)
+              oldReader?.close()
+              lastFrameAt = 0L
+              updatePreviewLayout(width, height)
+          } catch (_: Exception) {
+              // Keep current preview if resize fails.
+          }
           }
 
-          private fun consumeFrame(reader: ImageReader) {""",
-              "resize and layout functions"
-          )
+          private fun consumeFrame(reader: ImageReader) {"""
+
+          s = s[:match.start()] + replacement + s[match.end():]
 
           replace_once(
               "            val targetWidth = 520",
