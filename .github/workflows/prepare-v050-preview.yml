@@ -154,7 +154,7 @@ jobs:
               "preview bitmap resolution"
           )
 
-           replace_once(
+          replace_once(
               "        imageReader = null",
               "        imageReader = null\n        previewParams = null",
               "cleanup preview params"
