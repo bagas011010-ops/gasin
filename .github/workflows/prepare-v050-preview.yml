@@ -88,7 +88,7 @@ jobs:
           if not match:
               raise SystemExit("Patch gagal: batas createPreviewOverlay dan consumeFrame tidak ditemukan")
 
-                    replacement = """        windowManager?.addView(root, params)
+          replacement = """        windowManager?.addView(root, params)
           updatePreviewLayout(captureWidth, captureHeight)
           }
 
