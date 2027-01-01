@@ -1,1 +1,39 @@
 
+name: Inspect Benz Fisch source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: unzip -q BenzFischMobile-v0.3.0-dev.zip -d extracted
+
+      - name: Collect source files
+        run: |
+          mkdir -p inspection
+          find extracted/BenzFischMobile -type f \
+            \( -name '*.kt' -o -name '*.xml' -o -name '*.kts' -o -name '*.md' \) \
+            -not -path '*/upstream-benz/*' \
+            -print
+          cp -R extracted/BenzFischMobile/app/src/main inspection/
+          cp extracted/BenzFischMobile/app/build.gradle.kts inspection/
+          cp extracted/BenzFischMobile/README-ID.md inspection/
+          cd inspection
+          zip -qr ../benz-source-inspection.zip .
+
+      - name: Upload inspection artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: benz-source-inspection
+          path: benz-source-inspection.zip
+          retention-days: 3
