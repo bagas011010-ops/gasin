@@ -171,3 +171,9 @@ jobs:
 
           echo "===== All Kotlin files ====="
           find BenzFischMobile/app/src/main/java -name '*.kt'
+
+          echo "===== ReelController.kt ====="
+          cat BenzFischMobile/app/src/main/java/id/benz/fischmobile/ReelController.kt
+
+          echo "===== FischAccessibilityService.kt ====="
+          cat BenzFischMobile/app/src/main/java/id/benz/fischmobile/FischAccessibilityService.kt
