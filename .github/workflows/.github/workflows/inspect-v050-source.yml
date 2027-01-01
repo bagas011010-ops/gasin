@@ -1,0 +1,31 @@
+name: Inspect Benz Fisch Mobile v0.5 Source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source
+        run: |
+          unzip -q BenzFischMobile-v0.3.0-dev.zip -d .
+          unzip -q BenzFischMobile-v0.4.0-dev-patch.zip -d /tmp/benz-v040
+          cp -R /tmp/benz-v040/benz-v040-patch/app/. BenzFischMobile/app/
+
+      - name: Inspect Kotlin files
+        run: |
+          echo "===== ScreenCaptureService.kt ====="
+          cat BenzFischMobile/app/src/main/java/id/benz/fischmobile/ScreenCaptureService.kt
+
+          echo "===== MainActivity.kt ====="
+          find BenzFischMobile/app/src/main/java -name 'MainActivity.kt' -exec cat {} \;
+
+          echo "===== All Kotlin files ====="
+          find BenzFischMobile/app/src/main/java -name '*.kt'
