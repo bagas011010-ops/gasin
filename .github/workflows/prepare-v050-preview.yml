@@ -1,4 +1,3 @@
-
 name: Prepare Benz Fisch Mobile v0.5 Preview
 
 on:
@@ -25,6 +24,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
           p = Path("BenzFischMobile/app/src/main/java/id/benz/fischmobile/ScreenCaptureService.kt")
           s = p.read_text()
@@ -45,23 +45,21 @@ jobs:
               "service fields"
           )
 
-          replace_once(
-              """                override fun onStop() {
-                      stopCapture()
-                      stopSelf()
-                  }
-              }, Handler(mainLooper))""",
-              """                override fun onStop() {
-                      stopCapture()
-                      stopSelf()
-                  }
+          # Tambahkan callback perubahan ukuran layar.
+          match = re.search(r'(?m)^(\s*)\}, Handler\(mainLooper\)\)', s)
+          if not match:
+              raise SystemExit("Patch gagal: penutup projection callback tidak ditemukan")
 
-                  override fun onCapturedContentResize(width: Int, height: Int) {
-                      resizeCapture(width, height)
-                  }
-              }, Handler(mainLooper))""",
-              "projection callback"
+          closing_indent = match.group(1)
+          callback_indent = closing_indent + "    "
+
+          callback = (
+              callback_indent + "override fun onCapturedContentResize(width: Int, height: Int) {\n"
+              + callback_indent + "    resizeCapture(width, height)\n"
+              + callback_indent + "}\n"
           )
+
+          s = s[:match.start()] + callback + s[match.start():]
 
           replace_once(
               """            val height = metrics.heightPixels.coerceAtLeast(1)
@@ -74,12 +72,6 @@ jobs:
 
               createPreviewOverlay()""",
               "initial dimensions"
-          )
-
-          replace_once(
-              """        root.addView(previewView, LinearLayout.LayoutParams(dp(260), dp(146)))""",
-              """        root.addView(previewView, LinearLayout.LayoutParams(dp(260), dp(146)))""",
-              "preview image view"
           )
 
           replace_once(
@@ -147,7 +139,7 @@ jobs:
                   lastFrameAt = 0L
                   updatePreviewLayout(width, height)
               } catch (_: Exception) {
-                  // Keep the current preview if a resize cannot be applied.
+                  // Keep the current preview if resize cannot be applied.
               }
           }
 
@@ -178,10 +170,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("BenzFischMobile/app/build.gradle.kts")
           s = p.read_text()
+
           s = s.replace("versionCode = 4", "versionCode = 5")
           s = s.replace('versionName = "0.4.0-dev"', 'versionName = "0.5.0-dev"')
+
           s = s.replace(
               "android {",
               """android {
@@ -195,7 +190,9 @@ jobs:
           """,
               1
           )
+
           p.write_text(s)
+          print("Version updated to 0.5.0-dev")
           PY
 
       - name: Setup Java
