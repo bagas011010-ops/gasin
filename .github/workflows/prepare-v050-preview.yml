@@ -154,15 +154,11 @@ jobs:
               "preview bitmap resolution"
           )
 
-          replace_once(
-              """        imageReader = null
-              try { captureThread?.quitSafely() } catch (_: Exception) { }""",
-              """        imageReader = null
-              previewParams = null
-              try { captureThread?.quitSafely() } catch (_: Exception) { }""",
+           replace_once(
+              "        imageReader = null",
+              "        imageReader = null\n        previewParams = null",
               "cleanup preview params"
           )
-
           p.write_text(s)
           print("v0.5 patch applied successfully")
           PY
