@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract project
-        run: unzip -q BenzFischMobile-v0.2.0-dev.zip -d .
+        run: unzip -q BenzFischMobile-v0.3.0-dev.zip -d .
 
       - name: Fix Java and Kotlin versions
         run: |
