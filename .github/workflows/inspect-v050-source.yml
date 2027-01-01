@@ -1,3 +1,4 @@
+
 name: Inspect Benz Fisch Mobile v0.5 Source
 
 on:
@@ -9,17 +10,158 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract source
+      - name: Extract project and v0.4 patch
         run: |
           unzip -q BenzFischMobile-v0.3.0-dev.zip -d .
           unzip -q BenzFischMobile-v0.4.0-dev-patch.zip -d /tmp/benz-v040
           cp -R /tmp/benz-v040/benz-v040-patch/app/. BenzFischMobile/app/
 
-      - name: Inspect Kotlin files
+      - name: Apply v0.5 preview patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("BenzFischMobile/app/src/main/java/id/benz/fischmobile/ScreenCaptureService.kt")
+          s = p.read_text()
+
+          def replace_once(old, new, label):
+              global s
+              if old not in s:
+                  raise SystemExit("Patch gagal: bagian tidak ditemukan: " + label)
+              s = s.replace(old, new, 1)
+
+          replace_once(
+              "    private var lastBitmap: Bitmap? = null",
+              """    private var lastBitmap: Bitmap? = null
+              private var captureWidth = 1
+              private var captureHeight = 1
+              private var captureDensityDpi = 1
+              private var previewParams: WindowManager.LayoutParams? = null""",
+              "service fields"
+          )
+
+          pattern = r'(?m)^([ \t]*)\}, Handler\(mainLooper\)\)'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Patch gagal: penutup projection callback tidak ditemukan")
+
+          indent = match.group(1)
+          callback = (
+              indent + "    override fun onCapturedContentResize(width: Int, height: Int) {\n"
+              + indent + "        resizeCapture(width, height)\n"
+              + indent + "    }\n"
+          )
+          s = s[:match.start()] + callback + s[match.start():]
+
+          pattern = r'(?m)^([ \t]*)val height = metrics\.heightPixels\.coerceAtLeast\(1\)[ \t]*$'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Patch gagal: baris tinggi layar tidak ditemukan")
+
+          indent = match.group(1)
+          addition = (
+              "\n"
+              + indent + "captureWidth = width\n"
+              + indent + "captureHeight = height\n"
+              + indent + "captureDensityDpi = metrics.densityDpi"
+          )
+          end = match.end()
+          s = s[:end] + addition + s[end:]
+
+          replace_once(
+              "        header.setOnTouchListener(object : View.OnTouchListener {",
+              "        previewParams = params\n\n        header.setOnTouchListener(object : View.OnTouchListener {",
+              "overlay params"
+          )
+
+          pattern = r'(?m)^        windowManager\?\.addView\(root, params\)\r?\n    \}\r?\n\r?\n    private fun consumeFrame\(reader: ImageReader\) \{'
+          match = re.search(pattern, s)
+          if not match:
+              raise SystemExit("Patch gagal: batas createPreviewOverlay dan consumeFrame tidak ditemukan")
+
+          replacement = """        windowManager?.addView(root, params)
+          updatePreviewLayout(captureWidth, captureHeight)
+          }
+
+          private fun updatePreviewLayout(width: Int, height: Int) {
+          if (width <= 0 || height <= 0) return
+          val density = resources.displayMetrics.density
+          val landscape = width >= height
+          val maxWidthDp = if (landscape) 340f else 240f
+          val maxHeightDp = if (landscape) 210f else 360f
+          val ratio = width.toFloat() / height.toFloat()
+          val viewWidthDp = minOf(maxWidthDp, maxHeightDp * ratio)
+          val viewHeightDp = viewWidthDp / ratio
+          val viewWidth = (viewWidthDp * density).toInt().coerceAtLeast(1)
+          val viewHeight = (viewHeightDp * density).toInt().coerceAtLeast(1)
+
+          runOnMain {
+            previewView?.layoutParams =
+                LinearLayout.LayoutParams(viewWidth, viewHeight)
+            previewParams?.width = viewWidth
+            overlayView?.let { view ->
+                try {
+                    previewParams?.let { windowManager?.updateViewLayout(view, it) }
+                } catch (_: Exception) { }
+            }
+          }
+          }
+
+          private fun resizeCapture(width: Int, height: Int) {
+          if (width <= 0 || height <= 0) return
+          if (width == captureWidth && height == captureHeight) return
+
+          try {
+            val newReader = ImageReader.newInstance(
+                width, height, PixelFormat.RGBA_8888, 2
+            )
+            newReader.setOnImageAvailableListener(
+                { reader -> consumeFrame(reader) }, captureHandler
+            )
+
+            val oldReader = imageReader
+            imageReader = newReader
+            captureWidth = width
+            captureHeight = height
+            virtualDisplay?.resize(width, height, captureDensityDpi)
+            virtualDisplay?.setSurface(newReader.surface)
+
+            oldReader?.setOnImageAvailableListener(null, null)
+            oldReader?.close()
+            lastFrameAt = 0L
+            updatePreviewLayout(width, height)
+          } catch (_: Exception) {
+            // Keep current preview if resize fails.
+          }
+          }
+
+          private fun consumeFrame(reader: ImageReader) {"""
+
+          s = s[:match.start()] + replacement + s[match.end():]
+
+          replace_once(
+              "            val targetWidth = 520",
+              "            val targetWidth = 640",
+              "preview bitmap resolution"
+          )
+
+          replace_once(
+              "        imageReader = null",
+              "        imageReader = null\n        previewParams = null",
+              "cleanup preview params"
+          )
+
+          p.write_text(s)
+          print("v0.5 patch applied successfully")
+          PY
+
+      - name: Inspect actual v0.5 source
         run: |
           echo "===== ScreenCaptureService.kt ====="
           cat BenzFischMobile/app/src/main/java/id/benz/fischmobile/ScreenCaptureService.kt
