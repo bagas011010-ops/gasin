@@ -1,1 +1,30 @@
 
+name: Inspect Benz Fisch v0.4 Patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract and print patch source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/benz-patch
+          unzip -q BenzFischMobile-v0.4.0-dev-patch.zip -d /tmp/benz-patch
+
+          echo "=== PATCH README ==="
+          cat /tmp/benz-patch/benz-v040-patch/README-PATCH-ID.md
+
+          echo "=== PATCH GRADLE ==="
+          cat /tmp/benz-patch/benz-v040-patch/app/build.gradle.kts
+
+          echo "=== PATCH SCREEN CAPTURE SERVICE ==="
+          cat /tmp/benz-patch/benz-v040-patch/app/src/main/java/id/benz/fischmobile/ScreenCaptureService.kt
